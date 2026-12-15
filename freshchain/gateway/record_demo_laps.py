@@ -76,8 +76,9 @@ def main() -> None:
     client.connect(MQTT_HOST, MQTT_PORT, 30)
     client.loop_start()
 
-    # Six laps with deliberately different temperature/humidity/light fields,
-    # so switching laps makes the heat map visibly change.
+    # Each lap describes the same small garden loop with nearly the same
+    # conditions.  A small localized warm spot represents the warm air from
+    # the computer; the remaining points stay close to 18.3 C.
     for lap in range(1, 11):
         run_id = start_lap(client, lap)
         print(f"lap {lap}: run {run_id}")
@@ -86,12 +87,24 @@ def main() -> None:
             angle = 2.0 * math.pi * i / points
             lat = BASE_LAT + 0.00008 * math.sin(angle)
             lon = BASE_LON + 0.00009 * math.cos(angle)
-            # Current season is around 18 C.  Keep the absolute values
-            # realistic while making lap-to-lap and within-lap differences
-            # large enough to be visible on the heat map.
-            temperature = 18.2 + (lap - 5.5) * 0.25 + 1.2 * math.sin(angle * 2.0 + lap * 0.4) + 0.25 * math.cos(angle * 3.0)
-            humidity = 58.0 - (lap - 3) * 1.0 + 5.0 * math.cos(angle + lap * 0.3)
-            lux = 150.0 + lap * 18.0 + 90.0 * math.sin(angle)
+            # Small lap-to-lap drift and sensor noise keep every lap visually
+            # consistent.  One fixed point has extra heat from the PC fan.
+            hot_distance = min((i - 21) % points, (21 - i) % points)
+            hot_spot = 0.42 * math.exp(-(hot_distance * hot_distance) / 2.0)
+            temperature = (
+                18.28
+                + (lap - 5.5) * 0.006
+                + 0.025 * math.sin(angle * 2.0 + lap * 0.05)
+                + 0.012 * math.cos(angle * 3.0)
+                + hot_spot
+            )
+            humidity = (
+                62.0
+                + (lap - 5.5) * 0.01
+                + 0.18 * math.sin(angle * 2.0 + lap * 0.04)
+                + 0.08 * math.cos(angle * 3.0)
+            )
+            lux = 183.0 + (lap - 5.5) * 0.05 + 2.5 * math.sin(angle * 2.0 + lap * 0.03)
 
             publish(client, "freshchain/ia1/telemetry", {
                 "node": "ia1",
