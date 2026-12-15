@@ -14,6 +14,8 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 #include "ohos_init.h"
@@ -40,10 +42,8 @@ static void TCPServerTask(void)
 	struct sockaddr_in client_sock;
 	int sin_size;
 
-	struct sockaddr_in *cli_addr;
-
-	//连接Wifi
-	WifiConnect("TP-LINK_65A8", "0987654321");
+	//连接当前 2.4G 热点（与电脑处于同一局域网）
+	WifiConnect("QiMeng", "12348765");
 
 	//创建socket
 	if ((sock_fd = socket(AF_INET, SOCK_STREAM, 0)) == -1)
@@ -78,41 +78,49 @@ static void TCPServerTask(void)
 	{
 		sin_size = sizeof(struct sockaddr_in);
 
+		// accept 返回新的 new_fd，专门和这个客户端通信
 		if ((new_fd = accept(sock_fd, (struct sockaddr *)&client_sock, (socklen_t *)&sin_size)) == -1)
 		{
 			perror("accept");
 			continue;
 		}
 
-		cli_addr = malloc(sizeof(struct sockaddr));
-
-		printf("accept addr\r\n");
-
-		if (cli_addr != NULL)
-		{
-			memcpy(cli_addr, &client_sock, sizeof(struct sockaddr));
-		}
+		// 打印客户端 IP/端口，便于确认电脑确实连上来了
+		printf("accept client %s:%d\r\n",
+		       inet_ntoa(client_sock.sin_addr),
+		       ntohs(client_sock.sin_port));
 
 		//处理目标
 		ssize_t ret;
 
 		while (1)
 		{
-			if ((ret = recv(new_fd, recvbuf, sizeof(recvbuf), 0)) == -1)
+			// recv 返回 0 表示客户端正常关闭；返回 -1 表示出错
+			ret = recv(new_fd, recvbuf, sizeof(recvbuf) - 1, 0);
+			if (ret <= 0)
 			{
-				printf("recv error \r\n");
+				printf("client disconnected\r\n");
+				break;
 			}
+
+			// recv 不会自动加 '\0'，必须自己补，否则 printf("%s") 可能越界
+			recvbuf[ret] = '\0';
 			printf("recv :%s\r\n", recvbuf);
+
+			// 简单演示：收到数据后等 2 秒再回固定字符串
 			sleep(2);
-			if ((ret = send(new_fd, buf, strlen(buf) + 1, 0)) == -1)
+			if (send(new_fd, buf, strlen(buf) + 1, 0) == -1)
 			{
 				perror("send : ");
+				break;
 			}
 
 			sleep(2);
 		}
 
-		close(new_fd);
+		// 关闭当前客户端，回到 accept 等下一个连接
+		// 注意：lwIP 没有 POSIX 的 close()，套接字必须用 closesocket()
+		closesocket(new_fd);
 	}
 }
 

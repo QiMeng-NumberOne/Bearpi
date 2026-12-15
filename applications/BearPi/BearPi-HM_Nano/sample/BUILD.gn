@@ -51,7 +51,13 @@ lite_component("app") {
 
         #"Zx_Developer:zx_develop_sample"  ##不参与构建，为开发者贡献演示结构，其中Zx为 Z1，Z2...Z100
         #"Z1_hi3861_uart_ylc:uart_hi3861",
-        "Z2_hi3861_flash_ylc:flash_example",
+        #"Z2_hi3861_flash_ylc:flash_example",
+
+        # ---- FreshChain: enable exactly one node at a time ----
+        "freshchain_ia1:freshchain_ia1",
+        #"freshchain_st1:freshchain_st1",
+
+        #"my_first_app:myapp"
     ]
 }
 

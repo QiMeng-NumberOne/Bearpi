@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>鲜运智联 · 双节点监管看板</title>
+  <link rel="stylesheet" href="/style.css?v=23">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">FRESHCHAIN / BEARPI</p>
+      <h1>鲜运智联</h1>
+      <p class="subtitle">农产品产地环境与运输轨迹双节点监管系统</p>
+    </div>
+    <div class="system-status">
+      <a class="small-button" href="/bigscreen" target="_blank" rel="noopener">大屏展示</a>
+      <span id="modeBadge" class="badge">连接中</span>
+      <span id="lastRefresh">--</span>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <section class="hero-grid" id="heroGrid">
+      <article class="hero-card ia1-hero" id="ia1Hero">
+        <div class="card-title"><span class="node-dot green"></span>节点 A · 产地环境管家</div>
+        <div class="ia1-metrics">
+          <div class="ia1-metric temperature">
+            <span class="metric-label">温度</span>
+            <div class="ia1-value"><span id="temperature">--</span><small>°C</small></div>
+          </div>
+          <div class="ia1-metric humidity">
+            <span class="metric-label">湿度</span>
+            <div class="ia1-value"><span id="humidity">--</span><small>%</small></div>
+          </div>
+          <div class="ia1-metric lux">
+            <span class="metric-label">光照</span>
+            <div class="ia1-value"><span id="lux">--</span><small>lx</small></div>
+          </div>
+        </div>
+        <div class="state-line"><span id="ia1State" class="status-pill">等待数据</span><span id="ia1Time">--</span></div>
+      </article>
+      <article class="hero-card st1-hero" id="st1Hero">
+        <div class="card-title"><span class="node-dot blue"></span>节点 B · 运输追踪终端</div>
+        <select id="focusVehicleSelect" class="vehicle-select" title="选择当前监控和控制的车辆/任务"></select>
+        <div id="focusVehicleLabel" class="hint">当前监控：--</div>
+        <div class="st1-status"><span id="gpsStatus">--</span></div>
+        <div class="st1-coords">
+          <div class="st1-coord">
+            <span class="metric-label">纬度</span>
+            <strong id="latitude">--</strong>
+          </div>
+          <div class="st1-coord">
+            <span class="metric-label">经度</span>
+            <strong id="longitude">--</strong>
+          </div>
+        </div>
+        <div class="state-line"><span id="st1State" class="status-pill">等待数据</span><span id="st1Time">--</span></div>
+      </article>
+    </section>
+
+    <section class="panel focus-map-panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">SELECTED VEHICLE ROUTE</p><h2>当前车辆单线路地图</h2></div>
+        <span id="focusMapStatus" class="badge muted">--</span>
+      </div>
+      <p id="focusMapLabel" class="hint">选择上方的监控车辆后，只显示这一辆车的路线。</p>
+      <div id="focusVehicleMap" class="amap-container focus-vehicle-map"></div>
+    </section>
+
+    <section class="grid two-col" id="controlGrid">
+      <article class="panel" id="ia1ControlPanel">
+        <div class="panel-heading"><div><p class="eyebrow">ORIGIN ENVIRONMENT</p><h2>产地环境控制</h2></div><span id="ia1Mode" class="badge muted">--</span></div>
+        <div class="metric-row">
+          <div class="metric"><span class="metric-label">风扇</span><strong id="fanState">--</strong></div>
+          <div class="metric"><span class="metric-label">补光灯</span><strong id="lightState">--</strong></div>
+          <div class="metric"><span class="metric-label">出货判断</span><strong id="shipmentState">--</strong></div>
+        </div>
+        <div class="control-group">
+          <button data-role="auto" data-command='{"node":"ia1","payload":{"action":"set_mode","mode":"auto"}}'>自动模式</button>
+          <button data-role="fan-on" data-command='{"node":"ia1","payload":{"action":"fan","value":1}}'>开风扇</button>
+          <button data-role="fan-off" data-command='{"node":"ia1","payload":{"action":"fan","value":0}}'>关风扇</button>
+          <button data-role="light-on" data-command='{"node":"ia1","payload":{"action":"light","value":1}}'>开补光</button>
+          <button data-role="light-off" data-command='{"node":"ia1","payload":{"action":"light","value":0}}'>关补光</button>
+        </div>
+        <p id="ia1ModeHint" class="hint mode-hint"></p>
+      </article>
+
+      <article class="panel" id="st1ControlPanel">
+        <div class="panel-heading"><div><p class="eyebrow">LOGISTICS STATUS</p><h2>运输任务控制</h2><p id="controlVehicle" class="hint">目标任务：--</p></div><span id="transportState" class="badge muted">--</span></div>
+        <div class="metric-row">
+          <div class="metric"><span class="metric-label">区域状态</span><strong id="zoneState">--</strong></div>
+          <div class="metric"><span class="metric-label">速度</span><strong><span id="speed">--</span> m/s</strong></div>
+          <div class="metric"><span class="metric-label">蜂鸣器</span><strong id="buzzerState">--</strong></div>
+        </div>
+        <div class="control-group">
+          <button class="primary" data-command='{"node":"st1","payload":{"action":"start_transport"}}'>开始运输</button>
+          <button data-command='{"node":"st1","payload":{"action":"end_transport"}}'>结束运输</button>
+          <button data-command='{"node":"st1","payload":{"action":"set_geofence","radius_m":80}}'>重设电子围栏</button>
+          <button data-command='{"node":"st1","payload":{"action":"silence"}}'>消音报警</button>
+        </div>
+      </article>
+    </section>
+
+    <section class="mode-switch-panel">
+      <div class="mode-switch">
+        <button class="mode-button active" data-mode="single">单点模式</button>
+        <button class="mode-button" data-mode="region">区域地图模式</button>
+        <button class="mode-button" data-mode="garden">共青团花园运输</button>
+        <button class="mode-button" data-mode="quality">质量闭环</button>
+        <button class="mode-button" data-mode="waybill">运单中心</button>
+      </div>
+      <p id="modeHint" class="hint mode-hint">单点模式：小车不动，观察同一位置的温湿度/光照随时间变化，并显示 AI 预测。</p>
+    </section>
+
+    <section id="singleView" class="panel single-panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">SINGLE POINT / TIME SERIES</p><h2>单点环境趋势</h2></div>
+        <span id="singleStatus" class="badge muted">等待数据</span>
+      </div>
+      <div class="single-toolbar">
+        <button id="refreshSingle">刷新数据</button>
+        <span id="singleUpdated" class="hint">--</span>
+        <span class="hint">最近 30 分钟 · 虚线为 AI 预测</span>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-head"><span>温度</span><strong id="singleTempNow">-- °C</strong></div>
+          <canvas id="tempChart" width="900" height="230"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-head"><span>湿度</span><strong id="singleHumidityNow">-- %</strong></div>
+          <canvas id="humidityChart" width="900" height="230"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-head"><span>光照</span><strong id="singleLuxNow">-- lx</strong></div>
+          <canvas id="luxChart" width="900" height="230"></canvas>
+        </div>
+      </div>
+      <p id="singleHint" class="hint mode-hint"></p>
+    </section>
+
+    <section id="regionView" class="grid two-col lower-grid hidden-view">
+      <article class="panel map-panel">
+        <div class="panel-heading"><div><p class="eyebrow">AREA SURVEY MAP</p><h2>区域采集地图 · 共青团花园</h2></div><span id="mapMetric" class="badge muted">温度</span></div>
+        <p class="hint">区域采集：在西南大学共青团花园固定区域绕行一圈，采集范围控制在 19 米以内，生成该区域热力图；不是运输路线。</p>
+        <div class="map-toolbar">
+          <button id="startRun" class="primary">开始路线</button>
+          <button id="stopRun">结束路线</button>
+          <select id="runSelect" title="选择已保存的圈次"></select>
+          <button id="replayRuns">回放各圈</button>
+          <button id="mapRealMode">真实地图</button>
+          <button id="mapCanvasMode">热力图</button>
+          <span id="runState" class="status-pill">未开始</span>
+          <span id="runPoints" class="hint">0 点</span>
+        </div>
+        <p id="runHint" class="hint mode-hint">先等 GPS 定位，再开始路线；开始路线会同时开始运输。</p>
+        <div class="map-wrap">
+          <canvas id="mapCanvas" width="900" height="400"></canvas>
+          <div id="amapRegion" class="amap-container hidden-view"></div>
+          <div id="mapEmpty" class="empty-overlay">完成一圈后生成温度地图</div>
+        </div>
+        <div class="map-legend">
+          <div class="legend-head"><span id="legendTitle">温度</span><span id="legendUnit">°C</span></div>
+          <div class="legend-bar"></div>
+          <div class="legend-labels"><span id="legendMin">--</span><span id="legendMid">--</span><span id="legendMax">--</span></div>
+          <div class="legend-note">蓝=低温 · 红=高温 · 红点=当前位置 · 绿点=起点 · 蓝点=终点</div>
+        </div>
+        <div id="mapStats" class="map-stats"></div>
+      </article>
+      <article class="panel event-panel">
+        <div class="panel-heading"><div><p class="eyebrow">EVENT LOG</p><h2>报警与事件</h2></div><button id="clearVisualEvents" class="small-button">清空显示</button></div>
+        <div id="events" class="events"></div>
+      </article>
+    </section>
+
+    <section id="transportView" class="panel transport-panel hidden-view">
+      <div class="panel-heading">
+        <div><p class="eyebrow">TRANSPORT PROCESS</p><h2 id="transportTitle">运输过程演示：步行携带开发板</h2></div>
+        <span id="transportState" class="badge muted">预录数据</span>
+      </div>
+      <p id="transportHint" class="hint mode-hint">预录步行运输数据回放：人员携带开发板从产地出发，经停后到达配送点；展示轨迹、环境数据、移动速度和停靠时间线。</p>
+      <div id="transportTaskList" class="task-list"></div>
+      <div class="transport-toolbar">
+        <button id="transportPlay" class="primary">播放</button>
+        <button id="transportReset">回到起点</button>
+        <button id="transportRealMode">真实地图</button>
+        <button id="transportCanvasMode">轨迹图</button>
+        <span id="transportProgress" class="hint">0 / 0</span>
+      </div>
+      <div class="transport-grid">
+        <div class="transport-map">
+          <canvas id="transportCanvas" width="900" height="360"></canvas>
+          <div id="transportAmap" class="amap-container hidden-view"></div>
+        </div>
+        <div class="transport-cabin">
+          <div class="cabin-card"><span>车厢温度</span><strong id="transportTemp">-- °C</strong></div>
+          <div class="cabin-card"><span>车厢湿度</span><strong id="transportHumidity">-- %</strong></div>
+          <div class="cabin-card"><span>光照</span><strong id="transportLux">-- lx</strong></div>
+          <div class="cabin-card"><span>移动速度</span><strong id="transportSpeed">--</strong></div>
+          <div class="cabin-card"><span>当前位置时间</span><strong id="transportTime">--</strong></div>
+          <div class="cabin-card"><span>状态</span><strong id="transportStatus">--</strong></div>
+        </div>
+      </div>
+      <div class="stop-timeline">
+        <div class="timeline-head"><div><p class="eyebrow">STOP TIMELINE</p><h3>停靠事件时间线</h3></div><span id="timelineSummary" class="hint">--</span></div>
+        <div id="stopTimeline" class="timeline-list"><div class="hint">加载运输停靠点...</div></div>
+      </div>
+    </section>
+
+    <section id="waybillView" class="panel quality-panel hidden-view">
+      <div class="panel-heading">
+        <div><p class="eyebrow">WAYBILL CENTER</p><h2>运单中心：一车一单，一单一码</h2></div>
+        <span id="waybillCount" class="badge muted">0 单</span>
+      </div>
+      <p class="hint">查看每张运单的品类、目的地、司机、状态和溯源入口；点击可打开到货验收单。</p>
+      <div id="waybillList" class="waybill-list"><div class="hint">加载中...</div></div>
+    </section>
+
+    <section id="qualityView" class="panel quality-panel hidden-view">
+      <div class="panel-heading">
+        <div><p class="eyebrow">QUALITY LOOP</p><h2>质量闭环：准入 → 运输 → 验收</h2></div>
+        <span id="qualityStatus" class="badge muted">待检查</span>
+      </div>
+      <p class="hint">左侧“发车看板”动态显示待发车和运输中车辆；运输完成后自动从看板移除，进入右侧质量报告，可选择车辆生成验收结论。</p>
+      <div class="quality-grid">
+        <article class="quality-card">
+          <div class="quality-card-head"><h3>发车看板</h3><span><span id="boardSummary" class="hint"></span><button id="preflightRefresh">刷新</button></span></div>
+          <p class="hint">像车站动态大屏：只显示待发车和运输中的车辆；点击车辆查看发车准入指标。运输完成的车辆进入右侧质量报告选择。</p>
+          <div id="departureBoard" class="departure-board"><div class="hint">正在加载车辆...</div></div>
+          <div class="admission-block">
+            <div class="admission-head"><h4>准入指标</h4><span id="admissionVehicle" class="hint">--</span></div>
+            <div id="preflightChecks" class="check-list"><div class="hint">请选择车辆...</div></div>
+            <div id="preflightMessage" class="quality-message">--</div>
+          </div>
+        </article>
+        <article class="quality-card">
+          <div class="quality-card-head"><h3>运输质量报告</h3><button id="qualityRefresh">生成报告</button></div>
+          <p class="hint">运输后评分：温度/湿度/停靠/数据缺失会影响鲜度，最后给出到货验收结论。</p>
+          <div class="quality-toolbar">
+            <span class="hint">运输任务：</span>
+            <select id="qualityRunSelect"></select>
+          </div>
+          <div class="quality-score-row">
+            <div class="quality-score"><span>鲜度指数</span><strong id="qualityScore">--</strong></div>
+            <div class="quality-score"><span>剩余货架期</span><strong id="qualityShelf">--</strong></div>
+            <div class="quality-score"><span>风险等级</span><strong id="qualityRisk">--</strong></div>
+          </div>
+          <div id="qualityMetrics" class="quality-metrics"></div>
+          <div id="qualityRecommendations" class="quality-recommendations"></div>
+          <div id="qualityAcceptance" class="quality-acceptance">--</div>
+        </article>
+      </div>
+    </section>
+
+    <section class="grid two-col ai-grid">
+      <article class="panel ai-forecast-panel">
+        <div class="panel-heading">
+          <div><p class="eyebrow">AI FORECAST</p><h2>AI 温湿度预测</h2></div>
+          <span id="aiModel" class="badge muted">等待分析</span>
+        </div>
+        <p id="aiSummary" class="ai-summary">完成路线或等待 IA1 实时数据后开始分析。</p>
+        <div class="forecast-grid">
+          <div class="forecast-card temp">
+            <div class="forecast-label">温度 · 未来 <span class="horizon">10</span> 分钟</div>
+            <div class="forecast-main"><strong id="aiTempPredicted">--</strong><small>°C</small></div>
+            <div class="forecast-meta">当前 <span id="aiTempCurrent">--</span> °C</div>
+            <div class="forecast-meta">区间 <span id="aiTempRange">--</span></div>
+            <div class="confidence"><span id="aiTempConfidence">置信度 --</span><i style="width:0%"></i></div>
+          </div>
+          <div class="forecast-card humidity">
+            <div class="forecast-label">湿度 · 未来 <span class="horizon">10</span> 分钟</div>
+            <div class="forecast-main"><strong id="aiHumidityPredicted">--</strong><small>%</small></div>
+            <div class="forecast-meta">当前 <span id="aiHumidityCurrent">--</span> %</div>
+            <div class="forecast-meta">区间 <span id="aiHumidityRange">--</span></div>
+            <div class="confidence"><span id="aiHumidityConfidence">置信度 --</span><i style="width:0%"></i></div>
+          </div>
+        </div>
+        <p id="aiMessage" class="hint mode-hint"></p>
+        <div class="ai-toolbar">
+          <button id="refreshAI">重新分析</button>
+          <span id="aiUpdated" class="hint">--</span>
+        </div>
+      </article>
+      <article class="panel ai-alert-panel">
+        <div class="panel-heading">
+          <div><p class="eyebrow">AI ALERTS</p><h2>分级预警与建议</h2></div>
+          <span id="aiAlertCount" class="badge muted">0 条</span>
+        </div>
+        <div id="aiAlerts" class="alert-list">
+          <div class="empty-overlay" style="position:static;padding-top:80px">暂无预警，环境正常</div>
+        </div>
+      </article>
+    </section>
+
+    <section class="footer-note">
+      <span>数据本地保存至 SQLite</span>
+      <span>节点采样目标：1 秒</span>
+      <span>AI 预测仅在电脑端运行</span>
+    </section>
+  </main>
+  <script src="https://webapi.amap.com/maps?v=1.4.15&key=16d33007688d67267f7369c97e1fb556&plugin=AMap.HeatMap,AMap.Scale,AMap.ToolBar"></script>
+  <script src="/app.js?v=68"></script>
+</body>
+</html>
+

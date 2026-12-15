@@ -44,12 +44,16 @@ static void PWMTask(void)
 
     while (1)
     {
-        for (i = 0; i < 40000; i += 100)
+        for (i = 0; i <= 40000; i += 1000)
         {
             //输出不同占空比的PWM波
             PwmStart(WIFI_IOT_PWM_PORT_PWM2, i, 40000);
 
-            usleep(10);
+            //打印当前占空比（亮度）数值：i/40000，换算成百分比 = i/400
+            printf("PWM占空比: %d/40000 = %d%%\r\n", i, i / 400);
+
+            //每档停留 1 秒，便于串口观察亮度数值与灯的变化
+            usleep(1000000);
         }
         i = 0;
     }
@@ -64,7 +68,7 @@ static void PWMExampleEntry(void)
     attr.cb_mem = NULL;
     attr.cb_size = 0U;
     attr.stack_mem = NULL;
-    attr.stack_size = 512;
+    attr.stack_size = 4096;              /* 原 512：printf 吃栈较多，加大栈防溢出 */
     attr.priority = 25;
 
     if (osThreadNew((osThreadFunc_t)PWMTask, NULL, &attr) == NULL)

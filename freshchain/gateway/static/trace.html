@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-store">
+  <title>鲜运智联 · 到货验收单</title>
+  <style>
+    :root { --ink:#10231b; --muted:#62746b; --green:#178451; --line:#dbe8df; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#eef5f0; color:var(--ink); font-family:"Microsoft YaHei","Segoe UI",sans-serif; }
+    .page { width:min(1000px, calc(100% - 32px)); margin:28px auto 48px; }
+    .top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:16px; }
+    .eyebrow { margin:0; color:var(--green); font-size:11px; font-weight:800; letter-spacing:.14em; }
+    h1 { margin:4px 0 4px; font-size:30px; }
+    .sub { margin:0; color:var(--muted); font-size:13px; }
+    .actions { display:flex; gap:8px; }
+    button, a.button { padding:9px 13px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); text-decoration:none; cursor:pointer; font-size:13px; }
+    button.primary { background:var(--green); color:#fff; border-color:var(--green); }
+    .panel { background:#fff; border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:14px; box-shadow:0 8px 24px rgba(20,70,50,.05); }
+    .summary { display:grid; grid-template-columns:1.2fr .8fr; gap:14px; }
+    .waybill { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .field span { display:block; color:var(--muted); font-size:11px; }
+    .field strong { display:block; margin-top:2px; font-size:15px; }
+    .score { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+    .score div { padding:10px; border-radius:12px; background:#f5faf7; }
+    .score span { display:block; color:var(--muted); font-size:11px; }
+    .score strong { display:block; margin-top:3px; font-size:22px; font-variant-numeric:tabular-nums; }
+    .acceptance { margin-top:10px; padding:10px 12px; border-radius:10px; background:#edf8f1; color:#145c3d; font-weight:800; }
+    .acceptance.warn { background:#fff8e8; color:#8a5a00; }
+    .acceptance.bad { background:#fff3f3; color:#9c2f2f; }
+    .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+    .metric { padding:10px; border-radius:10px; border:1px solid var(--line); }
+    .metric span { display:block; color:var(--muted); font-size:11px; }
+    .metric strong { display:block; margin-top:3px; font-size:16px; }
+    .qr { display:flex; align-items:center; gap:14px; margin-top:12px; }
+    .qr img { width:126px; height:126px; border:1px solid var(--line); border-radius:8px; }
+    .qr p { margin:0; color:var(--muted); font-size:12px; line-height:1.8; }
+    h2 { margin:0 0 10px; font-size:17px; }
+    table { width:100%; border-collapse:collapse; font-size:12px; }
+    th, td { text-align:left; padding:8px; border-bottom:1px solid #edf2ee; }
+    th { color:var(--muted); font-weight:700; }
+    .hint { color:var(--muted); font-size:12px; }
+    @media (max-width:720px) { .summary { grid-template-columns:1fr; } .metrics { grid-template-columns:1fr 1fr; } .waybill { grid-template-columns:1fr; } }
+    @media print { body { background:#fff; } .page { width:100%; margin:0; } .actions { display:none; } .panel { box-shadow:none; break-inside:avoid; } }
+  </style>
+</head>
+<body>
+<main class="page">
+  <div class="top">
+    <div>
+      <p class="eyebrow">FRESHCHAIN · TRACEABILITY RECEIPT</p>
+      <h1>到货验收单</h1>
+      <p class="sub">一单一码 · 运输轨迹 · 环境质量 · 验收结论</p>
+    </div>
+    <div class="actions">
+      <a class="button" href="/bigscreen">大屏</a>
+      <button class="primary" onclick="window.print()">打印验收单</button>
+    </div>
+  </div>
+
+  <section class="panel summary">
+    <div>
+      <h2>运单信息</h2>
+      <div class="waybill" id="waybillInfo"><p class="hint">加载中...</p></div>
+      <div id="acceptance" class="acceptance">--</div>
+    </div>
+    <div>
+      <h2>质量结论</h2>
+      <div class="score">
+        <div><span>鲜度指数</span><strong id="freshness">--</strong></div>
+        <div><span>剩余货架期</span><strong id="shelf">--</strong></div>
+        <div><span>风险等级</span><strong id="risk">--</strong></div>
+      </div>
+      <div class="qr">
+        <img id="qr" alt="溯源二维码">
+        <p>扫码打开本验收单<br>可查看轨迹、温湿度和停靠记录</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>运输指标</h2>
+    <div class="metrics" id="metrics"></div>
+  </section>
+
+  <section class="panel">
+    <h2>处置建议</h2>
+    <div id="recommendations" class="hint">--</div>
+  </section>
+
+  <section class="panel">
+    <h2>停靠记录</h2>
+    <table>
+      <thead><tr><th>停靠</th><th>开始</th><th>结束</th><th>时长</th><th>温度</th><th>湿度</th></tr></thead>
+      <tbody id="stops"><tr><td colspan="6" class="hint">暂无停靠</td></tr></tbody>
+    </table>
+  </section>
+
+  <p class="hint">数据来源：FreshChain 网关 / SQLite；模拟运输数据仅用于课程演示。</p>
+</main>
+<script>
+const params = new URLSearchParams(location.search);
+const runId = params.get("run_id");
+const fmt = value => value ? new Date(value).toLocaleString() : "--";
+const num = (value, digits = 1) => value === null || value === undefined ? "--" : Number(value).toFixed(digits);
+
+async function main() {
+  const query = runId ? `?run_id=${encodeURIComponent(runId)}` : "";
+  const response = await fetch(`/api/trace${query}`);
+  const data = await response.json();
+  if (data.error) throw new Error(data.error);
+  const waybill = data.waybill || {};
+  const quality = data.quality || {};
+  const metrics = quality.metrics || {};
+  document.getElementById("waybillInfo").innerHTML = `
+    <div class="field"><span>运单号</span><strong>${waybill.waybill_no || "--"}</strong></div>
+    <div class="field"><span>状态</span><strong>${waybill.status || "--"}</strong></div>
+    <div class="field"><span>品类</span><strong>${waybill.produce || "--"}</strong></div>
+    <div class="field"><span>重量</span><strong>${waybill.weight_kg ? waybill.weight_kg + " kg" : "--"}</strong></div>
+    <div class="field"><span>产地</span><strong>${waybill.origin || "--"}</strong></div>
+    <div class="field"><span>目的地</span><strong>${waybill.destination || "--"}</strong></div>
+    <div class="field"><span>司机</span><strong>${waybill.driver || "--"}</strong></div>
+    <div class="field"><span>线路</span><strong>${waybill.run_label || "--"}</strong></div>`;
+  document.getElementById("freshness").textContent = `${num(quality.freshness)}`;
+  document.getElementById("shelf").textContent = `${num(quality.shelf_life_days)} 天`;
+  document.getElementById("risk").textContent = quality.risk_level || "--";
+  const acceptance = document.getElementById("acceptance");
+  acceptance.textContent = `到货验收：${quality.acceptance || "--"}`;
+  acceptance.className = `acceptance ${quality.acceptance_level || ""}`;
+  document.getElementById("metrics").innerHTML = `
+    <div class="metric"><span>运输距离</span><strong>${num(metrics.distance_m, 0)} m</strong></div>
+    <div class="metric"><span>运输时长</span><strong>${num((metrics.duration_s || 0) / 60)} 分钟</strong></div>
+    <div class="metric"><span>平均温度</span><strong>${num(metrics.avg_temperature)} ℃</strong></div>
+    <div class="metric"><span>最高温度</span><strong>${num(metrics.max_temperature)} ℃</strong></div>
+    <div class="metric"><span>平均湿度</span><strong>${num(metrics.avg_humidity)} %</strong></div>
+    <div class="metric"><span>停靠次数</span><strong>${metrics.stop_count || 0}</strong></div>
+    <div class="metric"><span>数据缺失</span><strong>${metrics.missing_env || 0}</strong></div>
+    <div class="metric"><span>轨迹点</span><strong>${metrics.point_count || 0}</strong></div>`;
+  document.getElementById("recommendations").innerHTML = (quality.recommendations || []).map(item => `<div>• ${item}</div>`).join("") || "--";
+  const rows = (data.stops || []).map(stop => `<tr>
+    <td>${stop.label || "停靠"}</td>
+    <td>${fmt(stop.start_time)}</td>
+    <td>${fmt(stop.end_time)}</td>
+    <td>${num(stop.duration_sec, 0)} 秒</td>
+    <td>${num(stop.temperature_avg)} ℃</td>
+    <td>${num(stop.humidity_avg)} %</td>
+  </tr>`).join("");
+  document.getElementById("stops").innerHTML = rows || '<tr><td colspan="6" class="hint">暂无停靠</td></tr>';
+  document.getElementById("qr").src = `/api/trace/qr?run_id=${encodeURIComponent(waybill.run_id || runId || "")}`;
+}
+
+main().catch(error => {
+  document.getElementById("waybillInfo").innerHTML = `<p class="hint">加载失败：${error.message}</p>`;
+});
+</script>
+</body>
+</html>

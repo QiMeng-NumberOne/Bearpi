@@ -45,7 +45,7 @@ void GPS_Init(void)
     WifiIotUartAttribute uart_attr = {
 
         //baud_rate: 9600
-        .baudRate = 9600,
+        .baudRate = 115200,
 
         //data_bits: 8bits
         .dataBits = 8,

@@ -42,7 +42,7 @@ static void Example_Task(void)
         printf("=======================================\r\n");
         ppm = Get_MQ2_PPM();
         printf("ppm:%.3f \n", ppm);
-        if(ppm > 100)
+        if(ppm > 16)
         {
             Beep_StatusSet(ON);
         }

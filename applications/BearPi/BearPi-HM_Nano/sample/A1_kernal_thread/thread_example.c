@@ -13,59 +13,112 @@
  * limitations under the License.
  */
 
-#include <stdio.h>
-#include <string.h>
-#include <unistd.h>
+/*
+ * ============================================================
+ * 案例名称：A1 内核开发——任务管理（线程挂起/恢复/终止演示）
+ *
+ * 案例功能：演示线程控制三件套：
+ *   - osThreadSuspend()  挂起线程（"外挂式暂停"，被挂起者毫无感知）
+ *   - osThreadResume()   恢复线程
+ *   - osThreadTerminate()终止线程（删除 TCB）
+ *
+ * 程序流程：
+ *   threadHi（高优先级）：打印 → 延时 → 挂起自己 → 被恢复 → 自杀
+ *   threadLo（低优先级）：循环 10 次尝试恢复 threadHi → 自杀
+ *
+ * 预期现象（串口）：
+ *   enter threadHi
+ *   threadHi delay done
+ *   enter threadLo
+ *   threadHi resume success!          ← 恢复瞬间，高优先级抢占 threadLo
+ *   enter threadLo
+ *   threadHi resume failed (已终止)    ← 之后 9 次恢复失败：线程已死
+ *   ...（重复 8 次）
+ *   （此后串口安静——两个线程都自杀了）
+ * ============================================================
+ */
 
-#include "ohos_init.h"
-#include "cmsis_os2.h"
+#include <stdio.h>      /* printf() 标准输入输出 */
+#include <string.h>     /* 字符串处理（本例未直接使用，保留为模板） */
+#include <unistd.h>     /* usleep() 微秒延时（本例未直接使用，保留为模板） */
 
-/*****任务一*****/
-void thread1(void)
+#include "ohos_init.h"  /* APP_FEATURE_INIT 宏：登记应用初始化入口函数 */
+#include "cmsis_os2.h"  /* CMSIS-RTOS2 标准线程接口 */
+
+/* 全局变量：保存两个线程的 ID（句柄）。
+ * 线程之间的 Suspend/Resume/Terminate 操作必须知道对方的 ID，
+ * 所以创建时把 osThreadNew 的返回值存到全局变量里 */
+osThreadId_t threadHiID;
+osThreadId_t threadLoID;
+
+/***** 高优先级线程 *****/
+/*
+ * threadHi 的生命线：
+ *   ① 打印进入 → 延时 10ms → 打印延时完成
+ *   ② osThreadSuspend(自己)：把自己挂起，从此阻塞，CPU 让给 threadLo
+ *   ③ 被 threadLo 恢复后，从 Suspend 的下一行继续执行
+ *   ④ 打印恢复成功 → osThreadTerminate(自己)：自杀，线程结束
+ */
+void threadHi(void)
 {
-    int sum = 0;
-    while (1)
-    {
-        printf("This is BearPi Harmony Thread1----%d\r\n", sum++);
-        usleep(1000000);
-    }
+    printf("enter threadHi\r\n");
+    osDelay(1);   
+
+    printf("threadHi delay done\r\n");
+    osThreadSuspend(threadHiID);        
+
+    printf("threadHi resume success!\r\n");  
+    osThreadTerminate(threadHiID);     
+    
+    printf("this line never prints\r\n"); 
 }
 
-/*****任务二*****/
-void thread2(void)
+void threadLo(void)
 {
-    int sum = 0;
-    while (1)
+    for (int i = 0; i < 10; i++)
     {
-        printf("This is BearPi Harmony Thread2----%d\r\n", sum++);
-        usleep(500000);
+        printf("enter threadLo\r\n");                    
     }
+
+    printf("threadHi suspend success!\r\n");
+    osThreadResume(threadHiID);        
+    osThreadTerminate(threadLoID);     
+    printf("this line never prints\r\n");  
 }
 
-/*****任务创建*****/
 static void Thread_example(void)
 {
     osThreadAttr_t attr;
 
-    attr.name = "thread1";
+    /* -------- 创建高优先级线程 threadHi -------- */
+    attr.name = "threadHi";
     attr.attr_bits = 0U;
     attr.cb_mem = NULL;
     attr.cb_size = 0U;
     attr.stack_mem = NULL;
-    attr.stack_size = 1024 * 4;
-    attr.priority = 25;
+    attr.stack_size = 1024 * 4;          /* 栈大小：4KB */
+    attr.priority = 25;                  /* 高优先级 */
 
-    if (osThreadNew((osThreadFunc_t)thread1, NULL, &attr) == NULL)
+    threadHiID = osThreadNew((osThreadFunc_t)threadHi, NULL, &attr);
+    if (threadHiID == NULL)
     {
-        printf("Falied to create thread1!\n");
+        printf("Falied to create threadHi!\n");
     }
 
-    attr.name = "thread2";
+    /* -------- 创建低优先级线程 threadLo -------- */
+    attr.name = "threadLo";
+    attr.priority = 24;                  /* 低优先级 */
 
-    if (osThreadNew((osThreadFunc_t)thread2, NULL, &attr) == NULL)
+    threadLoID = osThreadNew((osThreadFunc_t)threadLo, NULL, &attr);
+    if (threadLoID == NULL)
     {
-        printf("Falied to create thread2!\n");
+        printf("Falied to create threadLo!\n");
     }
 }
 
+/*
+ * 将 Thread_example 登记到系统的"应用特性初始化"阶段：
+ * 系统启动流程执行到 app.feature 阶段时会自动调用该函数
+ */
 APP_FEATURE_INIT(Thread_example);
+

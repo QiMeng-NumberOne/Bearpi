@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-store">
+  <title>鲜运智联 · 校园运输大屏</title>
+  <style>
+    :root { --ink:#10231b; --muted:#66786f; --green:#178451; --panel:rgba(255,255,255,.9); --line:rgba(20,70,50,.13); }
+    * { box-sizing: border-box; }
+    html, body { width:100%; height:100%; margin:0; font-family:"Microsoft YaHei","Segoe UI",sans-serif; color:var(--ink); background:#edf5ef; overflow:hidden; }
+    #map { position:absolute; inset:0; }
+    .hud { position:absolute; z-index:5; }
+    .topbar { top:20px; left:24px; right:24px; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; }
+    .brand { padding:14px 18px; border-radius:16px; background:var(--panel); box-shadow:0 10px 30px rgba(16,50,35,.12); }
+    .brand .eyebrow { margin:0 0 4px; color:var(--green); font-size:11px; font-weight:800; letter-spacing:.12em; }
+    .brand h1 { margin:0; font-size:28px; letter-spacing:.03em; }
+    .brand p { margin:5px 0 0; color:var(--muted); font-size:12px; }
+    .clock { padding:12px 16px; border-radius:14px; background:var(--panel); color:var(--muted); font-size:12px; box-shadow:0 10px 30px rgba(16,50,35,.1); }
+    .clock strong { display:block; margin-top:3px; color:var(--ink); font-size:20px; font-variant-numeric:tabular-nums; }
+    .kpis { top:132px; left:24px; display:flex; gap:10px; }
+    .kpi { min-width:118px; padding:11px 14px; border-radius:14px; background:var(--panel); box-shadow:0 8px 22px rgba(16,50,35,.1); }
+    .kpi span { display:block; color:var(--muted); font-size:11px; }
+    .kpi strong { display:block; margin-top:3px; font-size:22px; font-variant-numeric:tabular-nums; }
+    .detail { right:24px; top:132px; width:300px; padding:16px; border-radius:18px; background:var(--panel); box-shadow:0 14px 38px rgba(16,50,35,.14); }
+    .detail .head { display:flex; justify-content:space-between; align-items:center; }
+    .detail h2 { margin:0; font-size:20px; }
+    .detail .status { padding:3px 8px; border-radius:999px; background:#e8f6ee; color:#145c3d; font-size:10px; font-weight:700; }
+    .detail .route { margin:10px 0 12px; color:var(--muted); font-size:12px; }
+    .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .detail-item { padding:9px 10px; border-radius:10px; background:#f5faf7; }
+    .detail-item span { display:block; color:var(--muted); font-size:10px; }
+    .detail-item strong { display:block; margin-top:2px; font-size:17px; font-variant-numeric:tabular-nums; }
+    .detail .hint { margin:8px 0 0; color:var(--muted); font-size:11px; }
+    .detail-recommend { margin:10px 0 0; padding:8px 10px; border-radius:9px; background:#edf8f1; color:#145c3d; font-size:11px; font-weight:700; }
+    .receipt-link { margin:8px 0 0; font-size:11px; }
+    .receipt-link a { color:var(--green); font-weight:800; text-decoration:none; }
+    .route-list { left:24px; bottom:24px; display:flex; flex-wrap:wrap; gap:8px; max-width:calc(100% - 390px); }
+    .route-chip { display:flex; align-items:center; gap:7px; padding:8px 11px; border-radius:999px; border:1px solid var(--line); background:var(--panel); color:var(--ink); font-size:12px; cursor:pointer; box-shadow:0 6px 16px rgba(16,50,35,.08); }
+    .route-chip i { width:9px; height:9px; border-radius:50%; display:block; }
+    .route-chip.active { border-color:var(--green); box-shadow:0 0 0 2px rgba(23,132,81,.15); }
+    .source { right:24px; bottom:24px; color:var(--muted); font-size:11px; padding:7px 10px; border-radius:10px; background:var(--panel); }
+    .bus-marker { width:28px; height:28px; border:3px solid #fff; border-radius:50%; box-shadow:0 3px 10px rgba(0,0,0,.25); display:flex; align-items:center; justify-content:center; color:#fff; font-size:10px; font-weight:800; }
+    .origin-marker { padding:6px 10px; border-radius:9px; background:#145c3d; color:#fff; font-size:12px; font-weight:800; box-shadow:0 4px 14px rgba(20,92,61,.35); white-space:nowrap; }
+    .dest-marker { padding:4px 8px; border-radius:8px; background:#fff; color:#1d5d78; border:1px solid #9cc8d8; font-size:11px; font-weight:800; box-shadow:0 3px 10px rgba(20,50,65,.18); white-space:nowrap; }
+    @media (max-width:900px) { .detail { width:240px; } .kpis { flex-wrap:wrap; max-width:50%; } .brand h1 { font-size:21px; } }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="hud topbar">
+    <div class="brand">
+      <p class="eyebrow">FRESHCHAIN · CAMPUS SHUTTLE</p>
+      <h1>鲜运智联 · 校园运输大屏</h1>
+      <p>多线路实时模拟轨迹 · 车辆温湿度 · 运输状态</p>
+    </div>
+    <div class="clock">系统时间<strong id="clock">--:--:--</strong></div>
+  </div>
+  <div class="hud kpis">
+    <div class="kpi"><span>在途车辆</span><strong id="kpiVehicles">--</strong></div>
+    <div class="kpi"><span>平均温度</span><strong id="kpiTemp">--</strong></div>
+    <div class="kpi"><span>平均湿度</span><strong id="kpiHumidity">--</strong></div>
+    <div class="kpi"><span>异常车辆</span><strong id="kpiAlerts">--</strong></div>
+  </div>
+  <div class="hud detail">
+    <div class="head"><h2 id="detailTitle">请选择车辆</h2><span class="status" id="detailStatus">运输中</span></div>
+    <p class="route" id="detailRoute">点击地图上的车辆查看状态</p>
+    <div class="detail-grid">
+      <div class="detail-item"><span>车厢温度</span><strong id="detailTemp">--</strong></div>
+      <div class="detail-item"><span>车厢湿度</span><strong id="detailHumidity">--</strong></div>
+      <div class="detail-item"><span>光照</span><strong id="detailLux">--</strong></div>
+      <div class="detail-item"><span>移动速度</span><strong id="detailSpeed">--</strong></div>
+      <div class="detail-item"><span>线路进度</span><strong id="detailProgress">--</strong></div>
+      <div class="detail-item"><span>预计到达</span><strong id="detailEta">--</strong></div>
+      <div class="detail-item"><span>定位状态</span><strong>模拟轨迹</strong></div>
+    </div>
+    <p class="detail-recommend" id="recommendText">推荐线路计算中...</p>
+    <p class="receipt-link" id="receiptLink"></p>
+    <p class="hint">数据为校园接驳模拟数据，用于大屏功能演示。</p>
+  </div>
+  <div class="hud route-list" id="routeList"></div>
+  <div class="hud source">数据：模拟校园接驳 · 高德地图</div>
+
+  <script src="https://webapi.amap.com/maps?v=1.4.15&key=16d33007688d67267f7369c97e1fb556&plugin=AMap.Scale"></script>
+  <script>
+    const COLORS = ["#1d6f92", "#178451", "#b96b22", "#7a4eab", "#b43e3e"];
+    const ORIGIN = [106.416156, 29.819195];
+    const ROUTE_DEFS = [
+      { label: "校园1路（竹园）", destination: "竹园", start: ORIGIN, end: [106.411870, 29.819118], temp: 18.2, humidity: 62 },
+      { label: "校园2路（梅园）", destination: "梅园", start: ORIGIN, end: [106.418155, 29.826563], temp: 19.1, humidity: 57 },
+      { label: "校园3路（楠园）", destination: "楠园", start: ORIGIN, end: [106.414979, 29.820072], temp: 17.6, humidity: 66 },
+      { label: "校园4路（桃园）", destination: "桃园", start: ORIGIN, end: [106.423784, 29.830036], temp: 20.0, humidity: 54 },
+      { label: "校园5路（李园）", destination: "李园", start: ORIGIN, end: [106.421735, 29.823808], temp: 18.8, humidity: 60 },
+    ];
+    const state = { routes: [], map: null, selected: null, markers: [], lines: [] };
+
+    function wgs84ToGcj02(lng, lat) {
+      const a = 6378245.0, ee = 0.00669342162296594323;
+      if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lng, lat];
+      const tLat = (x, y) => {
+        let r = -100 + 2*x + 3*y + 0.2*y*y + 0.1*x*y + 0.2*Math.sqrt(Math.abs(x));
+        r += (20*Math.sin(6*x*Math.PI) + 20*Math.sin(2*x*Math.PI)) * 2/3;
+        r += (20*Math.sin(y*Math.PI) + 40*Math.sin(y/3*Math.PI)) * 2/3;
+        r += (160*Math.sin(y/12*Math.PI) + 320*Math.sin(y*Math.PI/30)) * 2/3;
+        return r;
+      };
+      const tLon = (x, y) => {
+        let r = 300 + x + 2*y + 0.1*x*x + 0.1*x*y + 0.1*Math.sqrt(Math.abs(x));
+        r += (20*Math.sin(6*x*Math.PI) + 20*Math.sin(2*x*Math.PI)) * 2/3;
+        r += (20*Math.sin(x*Math.PI) + 40*Math.sin(x/3*Math.PI)) * 2/3;
+        r += (150*Math.sin(x/12*Math.PI) + 300*Math.sin(x/30*Math.PI)) * 2/3;
+        return r;
+      };
+      let dLat = tLat(lng-105, lat-35), dLon = tLon(lng-105, lat-35);
+      const rad = lat / 180 * Math.PI;
+      let magic = Math.sin(rad); magic = 1 - ee*magic*magic;
+      const sqrt = Math.sqrt(magic);
+      dLat = dLat * 180 / ((a*(1-ee))/(magic*sqrt)*Math.PI);
+      dLon = dLon * 180 / (a/sqrt*Math.cos(rad)*Math.PI);
+      return [lng+dLon, lat+dLat];
+    }
+
+    function distanceMeters(a, b) {
+      const lat1 = a.lat*Math.PI/180, lat2 = b.lat*Math.PI/180;
+      const dLat = lat2-lat1, dLon = (b.lng-a.lng)*Math.PI/180;
+      const h = Math.sin(dLat/2)**2 + Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+      return 2*6371000*Math.asin(Math.min(1, Math.sqrt(h)));
+    }
+
+    function prepareRoute(route) {
+      route.distances = [0];
+      for (let i = 1; i < route.points.length; i++) {
+        route.distances.push(route.distances[i-1] + distanceMeters(route.points[i-1], route.points[i]));
+      }
+      route.total = route.distances[route.distances.length - 1] || 1;
+      route.progress = 0;
+      route.speed = 2.5;
+      route.arrived = false;
+      route.current = route.points[0];
+      return route;
+    }
+
+    function positionAt(route, distance) {
+      if (distance <= 0) return route.points[0];
+      if (distance >= route.total) return route.points[route.points.length - 1];
+      let low = 0, high = route.distances.length - 1;
+      while (low + 1 < high) {
+        const middle = Math.floor((low + high) / 2);
+        if (route.distances[middle] <= distance) low = middle; else high = middle;
+      }
+      const a = route.points[low], b = route.points[high];
+      const segment = route.distances[high] - route.distances[low] || 1;
+      const ratio = (distance - route.distances[low]) / segment;
+      return {
+        lng: a.lng + (b.lng - a.lng) * ratio,
+        lat: a.lat + (b.lat - a.lat) * ratio,
+        temperature: a.temperature + (b.temperature - a.temperature) * ratio,
+        humidity: a.humidity + (b.humidity - a.humidity) * ratio,
+        lux: a.lux + (b.lux - a.lux) * ratio,
+      };
+    }
+
+    function offsetPath(path, meters) {
+      if (!meters) return path;
+      const latScale = 111320;
+      const lonScale = 111320 * Math.cos(29.816 * Math.PI / 180);
+      return path.map((point, index) => {
+        const previous = path[Math.max(0, index - 1)];
+        const next = path[Math.min(path.length - 1, index + 1)];
+        const dx = (next[0] - previous[0]) * lonScale;
+        const dy = (next[1] - previous[1]) * latScale;
+        const length = Math.hypot(dx, dy) || 1;
+        return [
+          point[0] + (-dy / length) * meters / lonScale,
+          point[1] + (dx / length) * meters / latScale,
+        ];
+      });
+    }
+
+    function updateClock() {
+      document.getElementById("clock").textContent = new Date().toLocaleTimeString();
+    }
+    setInterval(updateClock, 1000); updateClock();
+
+    function selectRoute(route) {
+      state.selected = route;
+      document.getElementById("detailTitle").textContent = route.label;
+      document.getElementById("detailStatus").textContent = "运输中";
+      document.getElementById("detailRoute").textContent = `楠园二食堂出发 → ${route.destination || "配送点"} · ${route.points.length} 个轨迹点`;
+      renderDetail();
+      document.querySelectorAll(".route-chip").forEach(chip => {
+        chip.classList.toggle("active", Number(chip.dataset.id) === Number(route.id));
+      });
+    }
+
+    function renderDetail() {
+      const route = state.selected;
+      if (!route || !route.points.length) return;
+      const point = route.current || route.points[0];
+      const statusText = route.arrived ? "已到达" : route.moving ? "运输中" : "待发车";
+      document.getElementById("detailStatus").textContent = statusText;
+      document.getElementById("detailTemp").textContent = `${Number(point.temperature).toFixed(1)} ℃`;
+      document.getElementById("detailHumidity").textContent = `${Number(point.humidity).toFixed(1)} %`;
+      document.getElementById("detailLux").textContent = `${Number(point.lux).toFixed(0)} lx`;
+      document.getElementById("detailSpeed").textContent = `${route.moving ? route.speed.toFixed(1) : "0.0"} m/s`;
+      document.getElementById("detailProgress").textContent = `${Math.round(route.progress / route.total * 100)}%`;
+      const eta = document.getElementById("detailEta");
+      if (eta) {
+        eta.textContent = route.arrived
+          ? "已到达"
+          : route.moving
+            ? new Date(Date.now() + (route.total - route.progress) / route.speed * 1000).toLocaleTimeString()
+            : "待发车";
+      }
+      const receipt = document.getElementById("receiptLink");
+      if (receipt) {
+        if (route.arrived) {
+          receipt.innerHTML = `<a href="/trace?run_id=${encodeURIComponent(route.id)}" target="_blank">查看到货验收单 / 溯源二维码 →</a>`;
+          if (!route.arrivalPosted) {
+            route.arrivalPosted = true;
+            fetch(`/api/waybills/${encodeURIComponent(route.id)}/arrive`, { method: "POST", headers: {"Content-Type": "application/json"}, body: "{}" }).catch(() => {});
+          }
+        } else {
+          receipt.textContent = "到达后自动生成到货验收单";
+        }
+      }
+    }
+
+    function updateKpis() {
+      const routes = state.routes;
+      const temps = routes.map(r => Number((r.current || r.points[0]).temperature));
+      const hums = routes.map(r => Number((r.current || r.points[0]).humidity));
+      const alerts = routes.filter(r => {
+        const p = r.current || r.points[0];
+        return Number(p.temperature) > 22 || Number(p.humidity) > 75;
+      }).length;
+      const online = routes.filter(r => r.moving).length;
+      document.getElementById("kpiVehicles").textContent = online;
+      document.getElementById("kpiTemp").textContent = `${(temps.reduce((a,b)=>a+b,0)/temps.length).toFixed(1)} ℃`;
+      document.getElementById("kpiHumidity").textContent = `${(hums.reduce((a,b)=>a+b,0)/hums.length).toFixed(1)} %`;
+      document.getElementById("kpiAlerts").textContent = alerts;
+    }
+
+    function renderMarkers() {
+      state.routes.forEach((route, routeIndex) => {
+        const point = route.current || route.points[0];
+        const marker = state.markers[routeIndex];
+        if (marker) {
+          marker.setPosition([Number(point.lng), Number(point.lat)]);
+        }
+      });
+      updateKpis();
+      if (state.selected) renderDetail();
+    }
+
+    function buildRouteList() {
+      const container = document.getElementById("routeList");
+      container.innerHTML = state.routes.map((route, index) => `
+        <button class="route-chip" data-id="${route.id}">
+          <i style="background:${COLORS[index % COLORS.length]}"></i>${route.label}
+        </button>`).join("");
+      container.querySelectorAll(".route-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          const route = state.routes.find(item => Number(item.id) === Number(chip.dataset.id));
+          if (route) {
+            selectRoute(route);
+            const point = route.current || route.points[0];
+            state.map.setCenter([Number(point.lng), Number(point.lat)]);
+            state.map.setZoom(17);
+          }
+        });
+      });
+    }
+
+    function drivingPath(def) {
+      return new Promise(resolve => {
+        if (!window.AMap || !AMap.Driving) {
+          resolve(null);
+          return;
+        }
+        const start = wgs84ToGcj02(def.start[0], def.start[1]);
+        const end = wgs84ToGcj02(def.end[0], def.end[1]);
+        const driving = new AMap.Driving({
+          policy: AMap.DrivingPolicy.LEAST_TIME,
+          extensions: "base",
+        });
+        driving.search(
+          new AMap.LngLat(start[0], start[1]),
+          new AMap.LngLat(end[0], end[1]),
+          (status, result) => {
+            if (status !== "complete" || !result.routes || !result.routes.length) {
+              resolve(null);
+              return;
+            }
+            const path = [];
+            result.routes[0].steps.forEach(step => {
+              (step.path || []).forEach(point => path.push([point.lng, point.lat]));
+            });
+            resolve(path.length > 2 ? path : null);
+          }
+        );
+      });
+    }
+
+    function animatePoints(path, def, routeIndex) {
+      return path.map((position, index) => {
+        const phase = index / Math.max(1, path.length) * Math.PI * 4 + routeIndex;
+        return {
+          lng: Number(position[0]),
+          lat: Number(position[1]),
+          temperature: Number((def.temp + 0.7 * Math.sin(phase)).toFixed(2)),
+          humidity: Number((def.humidity + 2.5 * Math.cos(phase * 0.8)).toFixed(2)),
+          lux: Number((180 + 40 * Math.sin(phase * 0.6)).toFixed(1)),
+        };
+      });
+    }
+
+    async function main() {
+      const response = await fetch("/api/campus");
+      const data = await response.json();
+      const apiRoutes = data.routes || [];
+      const defs = ROUTE_DEFS.slice(0, 5);
+      const routes = await Promise.all(defs.map(async (def, index) => {
+        let path = null;
+        if (apiRoutes[index]) {
+          path = apiRoutes[index].points.map(point => {
+            const converted = wgs84ToGcj02(Number(point.lon), Number(point.lat));
+            return [converted[0], converted[1]];
+          });
+        }
+        if (!path || !path.length) return null;
+        return prepareRoute({
+          id: (apiRoutes[index] && apiRoutes[index].id) || index + 1,
+          label: def.label,
+          destination: def.destination,
+          status: (apiRoutes[index] && apiRoutes[index].status) || "待发车",
+          startedMs: apiRoutes[index] && apiRoutes[index].started_ms,
+          points: animatePoints(path, def, index),
+          color: COLORS[index % COLORS.length],
+        });
+      }));
+      state.routes = routes.filter(Boolean);
+      state.routes.forEach(route => {
+        route.moving = route.status === "运输中";
+        route.arrived = route.status === "已完成";
+        route.progress = route.arrived ? route.total : 0;
+        if (route.moving && route.startedMs) {
+          route.progress = Math.min(route.total, (Date.now() - route.startedMs) / 1000 * route.speed);
+          route.arrived = route.progress >= route.total;
+          route.moving = !route.arrived;
+        }
+        route.current = positionAt(route, route.progress);
+      });
+      if (!window.AMap || !state.routes.length) {
+        document.getElementById("detailRoute").textContent = "高德地图或校园线路数据加载失败";
+        return;
+      }
+      state.map = new AMap.Map("map", { zoom: 16, zooms: [3, 20], center: [106.420, 29.815], resizeEnable: true, viewMode: "2D" });
+      const allOverlays = [];
+      const origin = wgs84ToGcj02(ORIGIN[0], ORIGIN[1]);
+      allOverlays.push(new AMap.Marker({
+        position: origin,
+        content: '<div class="origin-marker">起点 · 楠园二食堂</div>',
+        zIndex: 100,
+      }));
+      defs.forEach(def => {
+        const end = wgs84ToGcj02(def.end[0], def.end[1]);
+        allOverlays.push(new AMap.Marker({
+          position: end,
+          content: `<div class="dest-marker">${def.destination}</div>`,
+          zIndex: 150,
+        }));
+      });
+      state.routes.forEach((route, routeIndex) => {
+        const path = offsetPath(route.points.map(p => [p.lng, p.lat]), (routeIndex - 2) * 7);
+        const line = new AMap.Polyline({ path, strokeColor: route.color, strokeWeight: 4, strokeOpacity: 0.75 });
+        allOverlays.push(line);
+        const point = route.current || route.points[0];
+        const marker = new AMap.Marker({
+          position: [point.lng, point.lat],
+          content: `<div class="bus-marker" style="background:${route.color}">${routeIndex + 1}</div>`,
+          zIndex: 200,
+        });
+        marker.on("click", () => selectRoute(route));
+        allOverlays.push(marker);
+        state.markers.push(marker);
+      });
+      state.map.add(allOverlays);
+      state.map.setFitView(allOverlays);
+      buildRouteList();
+      selectRoute(state.routes[0]);
+      updateKpis();
+      fetch("/api/recommend").then(response => response.json()).then(data => {
+        const recommended = data.recommended;
+        const element = document.getElementById("recommendText");
+        if (recommended && element) {
+          element.textContent = `推荐线路：${recommended.label} · 评分 ${recommended.score} · 预计 ${recommended.duration_min} 分钟`;
+        }
+      }).catch(() => {});
+      const syncStatuses = async () => {
+        try {
+          const response = await fetch("/api/campus");
+          const payload = await response.json();
+          (payload.routes || []).forEach(apiRoute => {
+            const route = state.routes.find(item => Number(item.id) === Number(apiRoute.id));
+            if (!route || route.arrivalPosted) return;
+            route.status = apiRoute.status || "待发车";
+            route.startedMs = apiRoute.started_ms;
+            if (route.status === "已完成") {
+              route.arrived = true;
+              route.moving = false;
+              route.progress = route.total;
+              route.current = positionAt(route, route.progress);
+            } else if (route.status === "运输中") {
+              route.moving = true;
+              if (route.startedMs) {
+                route.progress = Math.min(route.total, (Date.now() - route.startedMs) / 1000 * route.speed);
+                route.current = positionAt(route, route.progress);
+              }
+            } else if (route.status === "待发车") {
+              route.moving = false;
+              route.arrived = false;
+              route.progress = 0;
+              route.current = positionAt(route, 0);
+            }
+          });
+          renderMarkers();
+        } catch (error) {
+          console.warn("同步运单状态失败", error);
+        }
+      };
+      setInterval(syncStatuses, 1500);
+      let lastTime = 0;
+      const animate = now => {
+        if (!lastTime) lastTime = now;
+        const delta = Math.min(0.1, (now - lastTime) / 1000);
+        lastTime = now;
+        state.routes.forEach(route => {
+          if (route.arrived || !route.moving) return;
+          route.progress = Math.min(route.total, route.progress + route.speed * delta);
+          route.current = positionAt(route, route.progress);
+          if (route.progress >= route.total) {
+            route.arrived = true;
+            route.moving = false;
+            route.arrivalPosted = true;
+            fetch(`/api/waybills/${encodeURIComponent(route.id)}/arrive`, {
+              method: "POST", headers: {"Content-Type": "application/json"}, body: "{}",
+            }).catch(() => {});
+          }
+        });
+        renderMarkers();
+        requestAnimationFrame(animate);
+      };
+      requestAnimationFrame(animate);
+    }
+
+    main().catch(error => {
+      document.getElementById("detailRoute").textContent = `大屏加载失败：${error.message}`;
+    });
+  </script>
+</body>
+</html>

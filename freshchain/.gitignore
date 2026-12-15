@@ -1,0 +1,3 @@
+gateway/freshchain.db
+gateway/__pycache__/
+firmware/host_tests/*.exe

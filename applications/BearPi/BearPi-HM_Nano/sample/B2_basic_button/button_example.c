@@ -25,11 +25,13 @@ static void F1_Pressed(char *arg)
 {
     (void)arg;
     GpioSetOutputVal(WIFI_IOT_IO_NAME_GPIO_2, 1);
+    printf("F1 pressed!\r\n");
 }
 static void F2_Pressed(char *arg)
 {
     (void)arg;
     GpioSetOutputVal(WIFI_IOT_IO_NAME_GPIO_2, 0);
+    printf("F2 pressed!\r\n");
 }
 static void ButtonExampleEntry(void)
 {

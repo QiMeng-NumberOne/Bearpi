@@ -44,7 +44,7 @@ static void UDPClientTask(void)
     char recvBuf[512];
 
     //连接Wifi
-    WifiConnect("TP-LINK_65A8", "0987654321");
+    WifiConnect("QiMeng", "12348765");
 
     //创建socket
     if ((sock_fd = socket(AF_INET, SOCK_DGRAM, 0)) == -1)
@@ -56,7 +56,7 @@ static void UDPClientTask(void)
     //初始化预连接的服务端地址
     send_addr.sin_family = AF_INET;
     send_addr.sin_port = htons(_PROT_);
-    send_addr.sin_addr.s_addr = inet_addr("192.168.0.175");
+    send_addr.sin_addr.s_addr = inet_addr("192.168.119.41");
     addr_length = sizeof(send_addr);
 
     //总计发送 count 次数据

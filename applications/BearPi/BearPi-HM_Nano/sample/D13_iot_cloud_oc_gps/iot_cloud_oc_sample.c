@@ -28,19 +28,19 @@
 #include <dtls_al.h>
 #include <mqtt_al.h>
 
-#define CONFIG_WIFI_SSID          "Hold"                            //修改为自己的WiFi 热点账号
+#define CONFIG_WIFI_SSID          "QiMeng"                            // 2.4G 热点名称
 
-#define CONFIG_WIFI_PWD           "0987654321"                        //修改为自己的WiFi 热点密码
+#define CONFIG_WIFI_PWD           "12348765"                          // 热点密码
 
 // #define CONFIG_APP_SERVERIP       "121.36.42.100"                       //基础版平台对接地址
 
-#define CONFIG_APP_SERVERIP       "117.78.5.125"                       //标准版平台对接地址
+#define CONFIG_APP_SERVERIP       "25dc583992.st1.iotda-device.cn-north-4.myhuaweicloud.com"  // IoTDA instance MQTT endpoint
 
 #define CONFIG_APP_SERVERPORT     "1883"
 
-#define CONFIG_APP_DEVICEID       "60a8684306dc9602c03a98ef_213231231231"       //替换为注册设备后生成的deviceid
+#define CONFIG_APP_DEVICEID       "6aed4d0c7f2e6c302faac11c_bearpi-gps-01"       // Huawei IoTDA device ID
 
-#define CONFIG_APP_DEVICEPWD      "123456789"                                   //替换为注册设备后生成的密钥
+#define CONFIG_APP_DEVICEPWD      "sQm5AAfjngHiJq7"                               // Huawei IoTDA device secret
 
 #define CONFIG_APP_LIFETIME       60     ///< seconds
 

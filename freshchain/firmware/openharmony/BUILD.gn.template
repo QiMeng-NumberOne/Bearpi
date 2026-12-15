@@ -1,0 +1,44 @@
+# This is a template for a BearPi-HM Nano sample target.
+# Keep the official OpenHarmony include paths and iot_link dependency from
+# D5_iot_mqtt, then add the matching E53 driver source from D12 or D13.
+
+static_library("freshchain_ia1") {
+    sources = [
+        "freshchain_ia1_example.c",
+        "../ia1_node/ia1_control.c",
+        "<OFFICIAL_D12_SAMPLE>/src/wifi_connect.c",
+        "<OFFICIAL_D12_SAMPLE>/src/E53_IA1.c",
+    ]
+    include_dirs = [
+        "<OFFICIAL_D5_SAMPLE>",
+        "<OFFICIAL_D12_SAMPLE>/include",
+        "../ia1_node",
+        "//utils/native/lite/include",
+        "//kernel/liteos_m/components/cmsis/2.0",
+        "//base/iot_hardware/interfaces/kits/wifiiot_lite",
+        "//foundation/communication/interfaces/kits/wifi_lite/wifiservice",
+        "//vendor/hisi/hi3861/hi3861/third_party/lwip_sack/include/",
+    ]
+    deps = [ "//third_party/iot_link:iot_link" ]
+}
+
+static_library("freshchain_st1") {
+    sources = [
+        "freshchain_st1_example.c",
+        "../st1_node/st1_tracker.c",
+        "<OFFICIAL_D13_SAMPLE>/src/wifi_connect.c",
+        "<OFFICIAL_D13_SAMPLE>/src/E53_ST1.c",
+    ]
+    include_dirs = [
+        "<OFFICIAL_D5_SAMPLE>",
+        "<OFFICIAL_D13_SAMPLE>/include",
+        "../st1_node",
+        "//utils/native/lite/include",
+        "//kernel/liteos_m/components/cmsis/2.0",
+        "//base/iot_hardware/interfaces/kits/wifiiot_lite",
+        "//foundation/communication/interfaces/kits/wifi_lite/wifiservice",
+        "//vendor/hisi/hi3861/hi3861/third_party/lwip_sack/include/",
+    ]
+    deps = [ "//third_party/iot_link:iot_link" ]
+}
+
