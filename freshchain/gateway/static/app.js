@@ -12,9 +12,10 @@ const state = {
   qualityManual: false,
   qualityCompletedKey: "",
   boardVehicleId: null,
-  focusVehicleId: null,
+  focusVehicleId: "real",
   focusMap: null,
   focusMapOverlay: null,
+  focusRealMarker: null,
   focusPoints: [],
   focusRawPoints: [],
   focusDistances: [],
@@ -122,6 +123,7 @@ function render(data) {
   const nodes = data.nodes || {};
   const ia1Online = nodes.ia1 ? Boolean(nodes.ia1.online) : Boolean(ia1.received_at);
   const st1Online = nodes.st1 ? Boolean(nodes.st1.online) : Boolean(st1.received_at);
+  state.st1Online = st1Online;
   setNodeVisibility(ia1Online, st1Online);
   text("temperature", number(ia1.temperature, 1));
   text("humidity", number(ia1.humidity, 1));
@@ -1323,15 +1325,12 @@ async function loadFocusVehicles() {
   try {
     const data = await request("/api/waybills");
     const items = data.items || [];
-    const current = state.focusVehicleId
-      || items.find(item => String(item.run_label || "").startsWith("校园") && String(item.display_status || "").includes("待发车"))?.run_id
-      || items.find(item => String(item.display_status || "").includes("运输中"))?.run_id
-      || items[0]?.run_id;
-    select.innerHTML = items.map(item =>
+    const current = state.focusVehicleId || "real";
+    select.innerHTML = '<option value="real">真实 ST1 终端 · 当前开发板 GPS</option>' + items.map(item =>
       `<option value="${item.run_id}">${escapeHtml(item.waybill_no || "")} · ${escapeHtml(item.run_label || "")} · ${escapeHtml(item.display_status || "")}</option>`
     ).join("");
     if (current) {
-      state.focusVehicleId = Number(current);
+      state.focusVehicleId = current === "real" ? "real" : Number(current);
       select.value = String(current);
       updateFocusLabels(items);
     }
@@ -1369,6 +1368,10 @@ async function loadFocusRoute(item) {
   if (!map) {
     if (label) label.textContent += "（高德地图未加载）";
     return;
+  }
+  if (state.focusRealMarker) {
+    map.remove(state.focusRealMarker);
+    state.focusRealMarker = null;
   }
   if (state.focusMapOverlay) {
     map.remove(state.focusMapOverlay);
@@ -1449,7 +1452,50 @@ function focusIndexAt(distance) {
   return index;
 }
 
+function renderRealFocusMap() {
+  if (state.focusVehicleId !== "real") return;
+  const label = document.getElementById("focusMapLabel");
+  const status = document.getElementById("focusMapStatus");
+  const map = ensureFocusMap();
+  if (state.focusMapOverlay) {
+    if (map) map.remove(state.focusMapOverlay);
+    state.focusMapOverlay = null;
+  }
+  if (state.focusRealMarker) {
+    if (map) map.remove(state.focusRealMarker);
+    state.focusRealMarker = null;
+  }
+  if (!state.st1Online) {
+    if (label) label.textContent = "真实 ST1 终端：当前开发板未连接";
+    if (status) { status.textContent = "未连接"; status.className = "badge muted"; }
+    return;
+  }
+  const st1 = state.currentSt1 || {};
+  if (!st1.gps_valid || !Number.isFinite(Number(st1.latitude)) || !Number.isFinite(Number(st1.longitude))) {
+    if (label) label.textContent = "真实 ST1 终端：当前开发板 GPS 搜星中";
+    if (status) { status.textContent = "搜星中"; status.className = "badge muted"; }
+    return;
+  }
+  if (label) label.textContent = "真实 ST1 终端：当前开发板实时 GPS 位置";
+  if (status) { status.textContent = "GPS已定位"; status.className = "badge"; }
+  if (!map) return;
+  const [lng, lat] = wgs84ToGcj02(Number(st1.longitude), Number(st1.latitude));
+  const marker = new AMap.Marker({
+    position: [lng, lat],
+    title: "真实 ST1 终端",
+    label: { content: "真实 ST1", direction: "top" },
+  });
+  map.add(marker);
+  state.focusRealMarker = marker;
+  map.setCenter([lng, lat]);
+  map.setZoom(17);
+}
+
 function renderFocusState() {
+  if (state.focusVehicleId === "real") {
+    renderRealFocusMap();
+    return;
+  }
   const item = state.focusItem;
   if (!item) return;
   const status = item.display_status || "待发车";
@@ -1466,9 +1512,24 @@ function renderFocusState() {
 }
 
 function updateFocusLabels(items) {
-  const item = (items || []).find(entry => Number(entry.run_id) === Number(state.focusVehicleId));
   const label = document.getElementById("focusVehicleLabel");
   const control = document.getElementById("controlVehicle");
+  if (state.focusVehicleId === "real") {
+    if (state.focusTimer) {
+      clearInterval(state.focusTimer);
+      state.focusTimer = null;
+    }
+    state.focusItem = null;
+    state.focusRawPoints = [];
+    state.focusPoints = [];
+    state.focusDistances = [];
+    state.focusIndex = 0;
+    if (label) label.textContent = "当前监控：真实 ST1 终端 · 当前开发板";
+    if (control) control.textContent = "目标任务：真实 ST1 终端 · 当前开发板 GPS";
+    renderRealFocusMap();
+    return;
+  }
+  const item = (items || []).find(entry => Number(entry.run_id) === Number(state.focusVehicleId));
   if (!item) return;
   const textValue = `${item.waybill_no} · ${item.run_label} · ${item.display_status}`;
   if (label) label.textContent = `当前监控：${textValue}`;
@@ -2083,7 +2144,7 @@ document.getElementById("replayRuns").addEventListener("click", replayAllRuns);
 document.getElementById("setArrivalFence").addEventListener("click", setArrivalFence);
 document.getElementById("preflightRefresh").addEventListener("click", loadQuality);
 document.getElementById("focusVehicleSelect").addEventListener("change", async event => {
-  state.focusVehicleId = Number(event.target.value);
+  state.focusVehicleId = event.target.value === "real" ? "real" : Number(event.target.value);
   try {
     const data = await request("/api/waybills");
     updateFocusLabels(data.items || []);
