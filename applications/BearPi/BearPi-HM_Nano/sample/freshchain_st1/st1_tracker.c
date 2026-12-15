@@ -68,6 +68,7 @@ void st1_tracker_init(St1Tracker *tracker)
     tracker->radiusMeters = 80.0;
     tracker->geofenceReady = 0;
     tracker->arrivalFenceEnabled = 0;
+    tracker->arrivalBeepPending = 0;
     tracker->transportStarted = 0;
     tracker->alarmLatched = 0;
     tracker->buzzerEnabled = 1;
@@ -146,6 +147,9 @@ void st1_tracker_step(St1Tracker *tracker, unsigned char gpsValid, double latitu
         /* The configured circle is a destination/arrival fence, not a
            restriction around the origin. Long routes are therefore normal. */
         if (tracker->arrivalFenceEnabled && distance <= tracker->radiusMeters) {
+            if (tracker->status != ST1_STATUS_DELIVERED) {
+                tracker->arrivalBeepPending = 1;
+            }
             tracker->status = ST1_STATUS_DELIVERED;
             tracker->alarmLatched = 0;
         } else {

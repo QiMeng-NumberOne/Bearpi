@@ -35,6 +35,8 @@ static volatile St1Command g_pending_command;
 static volatile double g_pending_latitude;
 static volatile double g_pending_longitude;
 static volatile double g_pending_radius;
+static unsigned int g_arrival_beep_ms;
+static unsigned char g_arrival_beep_active;
 
 static int json_has(const char *payload, const char *needle)
 {
@@ -177,8 +179,9 @@ static int freshchain_st1_publish(const E53_ST1_Data_TypeDef *data, unsigned cha
         "\"speed\":0.0,\"zone_status\":\"%s\",\"alarm\":%d,\"buzzer\":%d,"
         "\"transport_status\":\"%s\"}",
         gps_valid, data->Latitude, data->Longitude, st1_status_name(g_tracker.status),
-        g_tracker.alarmLatched, g_tracker.alarmLatched && g_tracker.buzzerEnabled,
-        g_tracker.transportStarted ? "in_transit" : "ready");
+        g_tracker.alarmLatched,
+        (g_tracker.alarmLatched || g_arrival_beep_active) && g_tracker.buzzerEnabled,
+        g_tracker.status == ST1_STATUS_DELIVERED ? "delivered" : (g_tracker.transportStarted ? "in_transit" : "ready"));
     if (length <= 0 || length >= (int)sizeof(payload)) {
         return -1;
     }
@@ -221,7 +224,6 @@ static void freshchain_st1_task(void)
             printf("ST1 sample: gps_valid=%d lat=%.6f lon=%.6f mqtt=%d\r\n",
                    gps_valid, data.Latitude, data.Longitude, g_mqtt_connected);
             st1_tracker_step(&g_tracker, gps_valid, data.Latitude, data.Longitude);
-            Beep_StatusSet(g_tracker.alarmLatched && g_tracker.buzzerEnabled ? ON : OFF);
             sample_elapsed_ms = 0;
             if (g_mqtt_connected) {
                 int publish_rc = freshchain_st1_publish(&data, gps_valid);
@@ -250,6 +252,22 @@ static void freshchain_st1_task(void)
                 g_has_command = 0;
             }
         }
+
+        if (g_tracker.arrivalBeepPending) {
+            g_tracker.arrivalBeepPending = 0;
+            g_arrival_beep_ms = 3000;
+            g_arrival_beep_active = 1;
+        }
+        if (g_arrival_beep_active) {
+            if (!g_tracker.buzzerEnabled || g_arrival_beep_ms <= 100) {
+                g_arrival_beep_ms = 0;
+                g_arrival_beep_active = 0;
+            } else {
+                g_arrival_beep_ms -= 100;
+            }
+        }
+        Beep_StatusSet(
+            ((g_tracker.alarmLatched || g_arrival_beep_active) && g_tracker.buzzerEnabled) ? ON : OFF);
 
         osDelay(100);
         sample_elapsed_ms += 100;

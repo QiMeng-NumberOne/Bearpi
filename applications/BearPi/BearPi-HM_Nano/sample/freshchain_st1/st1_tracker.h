@@ -21,6 +21,7 @@ typedef struct {
     double radiusMeters;
     unsigned char geofenceReady;
     unsigned char arrivalFenceEnabled;
+    unsigned char arrivalBeepPending;
     unsigned char transportStarted;
     unsigned char alarmLatched;
     unsigned char buzzerEnabled;
