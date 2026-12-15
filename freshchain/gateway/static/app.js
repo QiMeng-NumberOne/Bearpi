@@ -985,7 +985,12 @@ function renderTransport() {
   text("transportTime", point.ts_ms ? new Date(point.ts_ms).toLocaleTimeString() : "--");
   const activeStop = (state.transport.stops || []).find(stop =>
     point.ts_ms >= stop.start_ms && point.ts_ms <= stop.end_ms);
-  text("transportStatus", activeStop ? `停靠：${activeStop.label}` : "移动中");
+  const statusText = index >= points.length - 1
+    ? "已到达"
+    : state.transportTimer
+      ? (activeStop ? `停靠：${activeStop.label}` : "移动中")
+      : (index === 0 ? "待播放" : "已暂停");
+  text("transportStatus", statusText);
   text("transportProgress", `${index + 1} / ${points.length}`);
   drawTransport(index);
 }
@@ -1219,6 +1224,7 @@ function toggleTransportPlay() {
     clearInterval(state.transportTimer);
     state.transportTimer = null;
     if (button) button.textContent = "播放";
+    renderTransport();
     return;
   }
   if (!state.transport || !state.transport.map || !(state.transport.map.points || []).length) return;
@@ -1229,6 +1235,7 @@ function toggleTransportPlay() {
   const startTs = Number(points[startIndex].ts_ms);
   const startedAt = Date.now();
   if (button) button.textContent = "暂停";
+  renderTransport();
   if (!Number.isFinite(startTs)) {
     state.transportTimer = setInterval(() => {
       if (state.transportIndex >= points.length - 1) {
