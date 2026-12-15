@@ -23,6 +23,7 @@ const state = {
   focusStartedAt: 0,
   focusIndex: 0,
   focusMarker: null,
+  focusRouteToken: 0,
   focusTimer: null,
   focusItem: null,
   muted: false,
@@ -1361,7 +1362,11 @@ async function loadFocusRoute(item) {
     clearInterval(state.focusTimer);
     state.focusTimer = null;
   }
+  const routeToken = ++state.focusRouteToken;
   state.focusItem = item;
+  state.focusPoints = [];
+  state.focusMarker = null;
+  state.focusIndex = 0;
   if (status) status.textContent = item.display_status || "--";
   if (label) label.textContent = `运单 ${item.waybill_no} · ${item.run_label} · ${item.origin} → ${item.destination}`;
   const map = ensureFocusMap();
@@ -1379,6 +1384,7 @@ async function loadFocusRoute(item) {
   }
   try {
     const data = await request(`/api/map?run_id=${encodeURIComponent(item.run_id)}&metric=temperature&cols=30&rows=30`);
+    if (routeToken !== state.focusRouteToken) return;
     const points = data.points || [];
     state.focusRawPoints = points;
     if (!points.length) {
@@ -1422,16 +1428,29 @@ async function loadFocusRoute(item) {
     if (typeof map.resize === "function") map.resize();
     renderFocusState();
   } catch (error) {
-    if (label) label.textContent += ` · 路线加载失败：${error.message}`;
+    if (routeToken === state.focusRouteToken && label) label.textContent += ` · 路线加载失败：${error.message}`;
   }
+}
+
+function focusPointLngLat(point) {
+  if (Array.isArray(point)) return [Number(point[0]), Number(point[1])];
+  if (!point) return null;
+  if (Number.isFinite(Number(point.lng)) && Number.isFinite(Number(point.lat))) {
+    return [Number(point.lng), Number(point.lat)];
+  }
+  // AMap may mutate path arrays into LngLat objects with R/Q fields.
+  if (Number.isFinite(Number(point.R)) && Number.isFinite(Number(point.Q))) {
+    return [Number(point.R), Number(point.Q)];
+  }
+  return null;
 }
 
 function focusPositionAt(distance) {
   const points = state.focusPoints;
   const distances = state.focusDistances;
   if (!points.length) return null;
-  if (!distances.length || distance <= 0) return points[0];
-  if (distance >= distances[distances.length - 1]) return points[points.length - 1];
+  if (!distances.length || distance <= 0) return focusPointLngLat(points[0]);
+  if (distance >= distances[distances.length - 1]) return focusPointLngLat(points[points.length - 1]);
   let low = 0, high = distances.length - 1;
   while (low + 1 < high) {
     const middle = Math.floor((low + high) / 2);
@@ -1439,9 +1458,12 @@ function focusPositionAt(distance) {
   }
   const total = distances[high] - distances[low] || 1;
   const ratio = (distance - distances[low]) / total;
+  const start = focusPointLngLat(points[low]);
+  const end = focusPointLngLat(points[high]);
+  if (!start || !end) return focusPointLngLat(points[low]);
   return [
-    points[low][0] + (points[high][0] - points[low][0]) * ratio,
-    points[low][1] + (points[high][1] - points[low][1]) * ratio,
+    start[0] + (end[0] - start[0]) * ratio,
+    start[1] + (end[1] - start[1]) * ratio,
   ];
 }
 
@@ -1519,6 +1541,7 @@ function updateFocusLabels(items) {
       clearInterval(state.focusTimer);
       state.focusTimer = null;
     }
+    state.focusRouteToken += 1;
     state.focusItem = null;
     state.focusRawPoints = [];
     state.focusPoints = [];
@@ -1535,6 +1558,24 @@ function updateFocusLabels(items) {
   if (label) label.textContent = `当前监控：${textValue}`;
   if (control) control.textContent = `目标任务：${textValue} → ${item.destination || "--"}`;
   loadFocusRoute(item);
+}
+
+function syncFocusStatusLabels(item) {
+  if (!item || state.focusVehicleId === "real") return;
+  const status = item.display_status || "待发车";
+  const textValue = `${item.waybill_no} · ${item.run_label} · ${status}`;
+  const label = document.getElementById("focusVehicleLabel");
+  const control = document.getElementById("controlVehicle");
+  const badge = document.getElementById("focusMapStatus");
+  const select = document.getElementById("focusVehicleSelect");
+  if (label) label.textContent = `当前监控：${textValue}`;
+  if (control) control.textContent = `目标任务：${textValue} → ${item.destination || "--"}`;
+  if (badge) badge.textContent = status;
+  if (select) {
+    const option = select.querySelector(`option[value="${item.run_id}"]`);
+    if (option) option.textContent = `${item.waybill_no || ""} · ${item.run_label || ""} · ${status}`;
+    select.value = String(item.run_id);
+  }
 }
 
 async function loadWaybills() {
@@ -1989,7 +2030,10 @@ async function startFocusTransport() {
     if (label) label.textContent += " · 已完成任务不能重新发车";
     return;
   }
-  if (!state.focusPoints.length) {
+  if (!state.focusPoints.length || !state.focusMarker) {
+    await loadFocusRoute(item);
+  }
+  if (!state.focusPoints.length || !state.focusMarker) {
     const label = document.getElementById("focusMapLabel");
     if (label) label.textContent += " · 待发车，暂无路线";
     return;
@@ -2000,6 +2044,7 @@ async function startFocusTransport() {
       body: JSON.stringify({ status: "运输中" }),
     });
     item.display_status = "运输中";
+    syncFocusStatusLabels(item);
     renderFocusState();
   } catch (error) {
     console.warn("start transport", error);
@@ -2008,7 +2053,10 @@ async function startFocusTransport() {
   state.focusStartedAt = Date.now();
   state.focusProgress = 0;
   state.focusIndex = 0;
-  if (state.focusMarker) state.focusMarker.setPosition(state.focusPoints[0]);
+  if (state.focusMarker) {
+    const startPosition = focusPointLngLat(state.focusPoints[0]);
+    if (startPosition) state.focusMarker.setPosition(startPosition);
+  }
   state.focusTimer = setInterval(() => {
     const elapsed = (Date.now() - state.focusStartedAt) / 1000;
     const total = state.focusDistances.length ? state.focusDistances[state.focusDistances.length - 1] : 0;
