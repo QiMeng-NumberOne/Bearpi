@@ -74,7 +74,7 @@
       <div class="detail-item"><span>预计到达</span><strong id="detailEta">--</strong></div>
       <div class="detail-item"><span>定位状态</span><strong>模拟轨迹</strong></div>
     </div>
-    <p class="detail-recommend" id="recommendText">推荐线路计算中...</p>
+    <p class="detail-recommend" id="recommendText">推荐配送任务计算中...</p>
     <p class="receipt-link" id="receiptLink"></p>
     <p class="hint">数据为校园接驳模拟数据，用于大屏功能演示。</p>
   </div>
@@ -390,13 +390,19 @@
       buildRouteList();
       selectRoute(state.routes[0]);
       updateKpis();
-      fetch("/api/recommend").then(response => response.json()).then(data => {
-        const recommended = data.recommended;
-        const element = document.getElementById("recommendText");
-        if (recommended && element) {
-          element.textContent = `推荐线路：${recommended.label} · 评分 ${recommended.score} · 预计 ${recommended.duration_min} 分钟`;
-        }
-      }).catch(() => {});
+      const loadRecommendation = () => {
+        fetch("/api/recommend").then(response => response.json()).then(data => {
+          const recommended = data.recommended;
+          const element = document.getElementById("recommendText");
+          if (recommended && element) {
+            element.textContent = `推荐配送任务：${recommended.label} · 质量评分 ${recommended.score} · 预计 ${recommended.duration_min} 分钟（基于已完成任务）`;
+          } else if (element) {
+            element.textContent = data.message || "暂无已完成校园运输任务，完成一条线路后生成推荐";
+          }
+        }).catch(() => {});
+      };
+      loadRecommendation();
+      setInterval(loadRecommendation, 5000);
       const syncStatuses = async () => {
         try {
           const response = await fetch("/api/campus");

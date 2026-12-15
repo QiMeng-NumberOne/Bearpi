@@ -1123,10 +1123,17 @@ class Store:
         }
 
     def recommend(self) -> dict[str, Any]:
-        """Rank campus routes by quality, duration and stops."""
+        """Rank completed campus routes by quality, duration and stops.
+
+        A quality report is a post-transport acceptance record, so pending or
+        in-transit routes must not be used as recommendation evidence.
+        """
         with self.lock:
             rows = self.db.execute(
-                "SELECT id, label FROM runs WHERE label LIKE '校园%' ORDER BY id"
+                "SELECT r.id, r.label FROM runs r "
+                "JOIN waybills w ON w.run_id = r.id "
+                "WHERE r.label LIKE '校园%' AND w.status = '已完成' "
+                "ORDER BY r.id"
             ).fetchall()
         candidates = []
         for row in rows:
@@ -1156,6 +1163,7 @@ class Store:
         return {
             "recommended": candidates[0] if candidates else None,
             "candidates": candidates,
+            "message": "" if candidates else "暂无已完成校园运输任务，完成一条线路后生成推荐",
         }
 
     def handle_alert(self, alert_id: int, action: str, result: str,
