@@ -126,6 +126,7 @@ static void freshchain_st1_message_arrived(MessageData *data)
         g_pending_longitude = json_number(compact, "\"longitude\"", g_tracker.longitude);
         g_pending_radius = json_number(compact, "\"radius_m\"", g_tracker.radiusMeters);
         st1_tracker_set_geofence(&g_tracker, g_pending_latitude, g_pending_longitude, g_pending_radius);
+        g_tracker.arrivalFenceEnabled = 1;
     }
 }
 

@@ -48,13 +48,13 @@ static void test_st1_geofence(void)
     st1_tracker_apply_command(&tracker, ST1_COMMAND_START_TRANSPORT);
     st1_tracker_step(&tracker, 1, 31.23045, 121.47375);
     assert(tracker.status == ST1_STATUS_IN_TRANSIT);
+    st1_tracker_set_geofence(&tracker, 31.2320, 121.4750, 80.0);
+    tracker.arrivalFenceEnabled = 1;
     st1_tracker_step(&tracker, 1, 31.2320, 121.4750);
-    assert(tracker.status == ST1_STATUS_OUT_OF_ZONE);
-    assert(tracker.alarmLatched == 1);
+    assert(tracker.status == ST1_STATUS_DELIVERED);
+    assert(tracker.alarmLatched == 0);
     st1_tracker_apply_command(&tracker, ST1_COMMAND_SILENCE);
     assert(tracker.buzzerEnabled == 0);
-    st1_tracker_apply_command(&tracker, ST1_COMMAND_END_TRANSPORT);
-    assert(tracker.status == ST1_STATUS_DELIVERED);
 }
 
 int main(void)

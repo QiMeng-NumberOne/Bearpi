@@ -96,7 +96,7 @@
         <div class="control-group">
           <button class="primary" data-command='{"node":"st1","payload":{"action":"start_transport"}}'>开始运输</button>
           <button data-command='{"node":"st1","payload":{"action":"end_transport"}}'>结束运输</button>
-          <button data-command='{"node":"st1","payload":{"action":"set_geofence","radius_m":80}}'>重设电子围栏</button>
+          <button id="setArrivalFence">设置到达围栏</button>
           <button data-command='{"node":"st1","payload":{"action":"silence"}}'>消音报警</button>
         </div>
       </article>
@@ -300,7 +300,7 @@
     </section>
   </main>
   <script src="https://webapi.amap.com/maps?v=1.4.15&key=16d33007688d67267f7369c97e1fb556&plugin=AMap.HeatMap,AMap.Scale,AMap.ToolBar"></script>
-  <script src="/app.js?v=68"></script>
+  <script src="/app.js?v=69"></script>
 </body>
 </html>
 

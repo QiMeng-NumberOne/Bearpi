@@ -63,6 +63,7 @@ void st1_tracker_init(St1Tracker *tracker)
     tracker->longitude = 0.0;
     tracker->radiusMeters = 80.0;
     tracker->geofenceReady = 0;
+    tracker->arrivalFenceEnabled = 0;
     tracker->transportStarted = 0;
     tracker->alarmLatched = 0;
     tracker->buzzerEnabled = 1;
@@ -124,11 +125,13 @@ void st1_tracker_step(St1Tracker *tracker, unsigned char gpsValid, double latitu
     }
 
     double distance = st1_distance_m(tracker->latitude, tracker->longitude, latitude, longitude);
-    if (tracker->transportStarted && distance > tracker->radiusMeters) {
-        tracker->status = ST1_STATUS_OUT_OF_ZONE;
-        tracker->alarmLatched = 1;
-    } else if (tracker->transportStarted) {
-        tracker->status = ST1_STATUS_IN_TRANSIT;
+    if (tracker->transportStarted) {
+        if (tracker->arrivalFenceEnabled && distance <= tracker->radiusMeters) {
+            tracker->status = ST1_STATUS_DELIVERED;
+            tracker->alarmLatched = 0;
+        } else {
+            tracker->status = ST1_STATUS_IN_TRANSIT;
+        }
     } else {
         tracker->status = ST1_STATUS_IN_ZONE;
     }

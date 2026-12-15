@@ -20,6 +20,7 @@ typedef struct {
     double longitude;
     double radiusMeters;
     unsigned char geofenceReady;
+    unsigned char arrivalFenceEnabled;
     unsigned char transportStarted;
     unsigned char alarmLatched;
     unsigned char buzzerEnabled;

@@ -1973,6 +1973,24 @@ async function stopFocusTransport() {
   }
 }
 
+async function setArrivalFence() {
+  if (!state.focusRawPoints.length) {
+    state.visualEvents.unshift({ node: "st1", level: "warning", message: "当前车辆没有终点坐标", time: new Date().toLocaleTimeString() });
+    renderEvents([]);
+    return;
+  }
+  const end = state.focusRawPoints[state.focusRawPoints.length - 1];
+  await sendCommand({
+    node: "st1",
+    payload: {
+      action: "set_geofence",
+      latitude: Number(end.lat),
+      longitude: Number(end.lon),
+      radius_m: 80,
+    },
+  });
+}
+
 async function sendCommand(command) {
   const action = command?.payload?.action;
   if (command?.node === "st1" && action === "start_transport") await startFocusTransport();
@@ -2050,6 +2068,7 @@ document.querySelectorAll(".mode-button").forEach(button => {
 document.getElementById("refreshSingle").addEventListener("click", loadSingle);
 document.getElementById("runSelect").addEventListener("change", event => selectRun(event.target.value));
 document.getElementById("replayRuns").addEventListener("click", replayAllRuns);
+document.getElementById("setArrivalFence").addEventListener("click", setArrivalFence);
 document.getElementById("preflightRefresh").addEventListener("click", loadQuality);
 document.getElementById("focusVehicleSelect").addEventListener("change", async event => {
   state.focusVehicleId = Number(event.target.value);
