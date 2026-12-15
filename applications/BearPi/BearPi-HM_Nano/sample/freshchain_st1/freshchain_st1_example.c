@@ -125,7 +125,9 @@ static void freshchain_st1_message_arrived(MessageData *data)
         g_has_command = 1;
     } else if (json_has(compact, "\"action\":\"arrival_beep\"")) {
         /* Replay the garden demonstration: give the same 3-second arrival cue
-           on the physical ST1 board without needing a live GPS fix. */
+           on the physical ST1 board without needing a live GPS fix.  A new
+           arrival event re-enables the buzzer after an earlier silence. */
+        g_tracker.buzzerEnabled = 1;
         g_tracker.arrivalBeepPending = 1;
     } else if (json_has(compact, "\"action\":\"set_geofence\"")) {
         g_pending_latitude = json_number(compact, "\"latitude\"", g_tracker.latitude);
