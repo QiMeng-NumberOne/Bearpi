@@ -38,6 +38,7 @@ const state = {
   transportIndex: 0,
   transportTimer: null,
   transportStatic: null,
+  gardenArrivalCue: false,
   regionMapMode: "canvas",
   regionAmap: null,
   regionHeat: null,
@@ -1202,6 +1203,13 @@ function drawTransport(index) {
   ctx.fillStyle = "#7a2424"; ctx.fillText("当前位置", cx + 11, cy - 9);
 }
 
+function triggerGardenArrivalCue() {
+  if (state.mode !== "garden" || state.gardenArrivalCue) return;
+  if (!String(state.transport?.run?.label || "").startsWith("共青团花园短途运输演示")) return;
+  state.gardenArrivalCue = true;
+  sendCommand({ node: "st1", payload: { action: "arrival_beep" } });
+}
+
 function toggleTransportPlay() {
   const button = document.getElementById("transportPlay");
   if (state.transportTimer) {
@@ -1214,6 +1222,7 @@ function toggleTransportPlay() {
   const points = state.transport.map.points || [];
   if (state.transportIndex >= points.length - 1) state.transportIndex = 0;
   const startIndex = state.transportIndex;
+  if (startIndex === 0) state.gardenArrivalCue = false;
   const startTs = Number(points[startIndex].ts_ms);
   const startedAt = Date.now();
   if (button) button.textContent = "暂停";
@@ -1223,6 +1232,7 @@ function toggleTransportPlay() {
         clearInterval(state.transportTimer);
         state.transportTimer = null;
         if (button) button.textContent = "播放";
+        triggerGardenArrivalCue();
         return;
       }
       state.transportIndex += 1;
@@ -1246,6 +1256,7 @@ function toggleTransportPlay() {
       clearInterval(state.transportTimer);
       state.transportTimer = null;
       if (button) button.textContent = "播放";
+      triggerGardenArrivalCue();
     }
   }, 100);
 }
@@ -1619,6 +1630,7 @@ async function loadGardenDemo() {
     state.transport = { run, map, stops: timelineData.stops || [] };
     state.transportIndex = 0;
     state.transportFit = false;
+    state.gardenArrivalCue = false;
     const points = map.points || [];
     const centerWgs = [
       points.reduce((sum, point) => sum + Number(point.lon), 0) / points.length,
@@ -2103,6 +2115,7 @@ document.getElementById("transportReset").addEventListener("click", () => {
     if (button) button.textContent = "播放";
   }
   state.transportIndex = 0;
+  state.gardenArrivalCue = false;
   renderTransport();
 });
 document.getElementById("refreshAI").addEventListener("click", () => {

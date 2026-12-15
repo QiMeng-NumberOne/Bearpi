@@ -123,6 +123,10 @@ static void freshchain_st1_message_arrived(MessageData *data)
     } else if (json_has(compact, "\"action\":\"silence\"")) {
         g_pending_command = ST1_COMMAND_SILENCE;
         g_has_command = 1;
+    } else if (json_has(compact, "\"action\":\"arrival_beep\"")) {
+        /* Replay the garden demonstration: give the same 3-second arrival cue
+           on the physical ST1 board without needing a live GPS fix. */
+        g_tracker.arrivalBeepPending = 1;
     } else if (json_has(compact, "\"action\":\"set_geofence\"")) {
         g_pending_latitude = json_number(compact, "\"latitude\"", g_tracker.latitude);
         g_pending_longitude = json_number(compact, "\"longitude\"", g_tracker.longitude);
